@@ -143,6 +143,26 @@ input:focus { border-color: var(--primary); outline: none; }
         </div>
 
         <div class="form-group">
+            <label>Veículo de Apoio:</label>
+            <select id="veiculo_apoio" onchange="verificarVeiculoApoio(); salvarRascunho();">
+                <option value="Nenhum">Nenhum</option>
+                <option value="TJUR 07">TJUR 07</option>
+                <option value="TJUR 08">TJUR 08</option>
+                <option value="TJUR 09">TJUR 09</option>
+                <option value="TJUR 13">TJUR 13</option>
+                <option value="TJUR 14">TJUR 14</option>
+            </select>
+        </div>
+
+        <!-- Aparece somente se houver veículo de apoio -->
+        <div class="form-group" id="grupoMotorista" style="display: none;">
+            <label>Motorista:</label>
+            <select id="motorista" onchange="salvarRascunho()">
+                <option value="">Selecione...</option>
+            </select>
+        </div>
+
+        <div class="form-group">
             <label>Status Geral:</label>
             <select id="status" onchange="verificarStatusGeral(); salvarRascunho();" required>
                 <option value="Iniciado hoje">🚀 Iniciada hoje</option>
@@ -227,7 +247,7 @@ const CADEIA_AJUDA =
    93 98114-8217`;
 
 let colaboradores = [
-     "Adriano Nascimento",
+    "Adriano Nascimento",
     "Cezar Prado",
     "Deivison Aleidson",
     "Deivison Barros",
@@ -246,6 +266,17 @@ let colaboradores = [
 ];
 let equipeSelecionada = [];
 
+// Motoristas autorizados (lista fixa, independente da equipe cadastrada)
+const MOTORISTAS = [
+    "Adriano Nascimento",
+    "Ezequiel Almeida",
+    "Francivaldo Costa",
+    "Jeiel Lobato",
+    "Joelcinei Guimarães",
+    "Lafaiete de Souza",
+    "Reginaldo Pereira"
+];
+
 if (localStorage.getItem('tecnicos_v15')) {
     colaboradores = JSON.parse(localStorage.getItem('tecnicos_v15'));
 }
@@ -258,6 +289,32 @@ function atualizarSelect() {
         select.innerHTML += `<option value="${nome}" ${isSelected ? 'disabled' : ''}>${nome} ${isSelected ? '✔' : ''}</option>`;
     });
     renderizarListaAdmin();
+    atualizarSelectMotorista();
+}
+
+function atualizarSelectMotorista() {
+    const select = document.getElementById('motorista');
+    const atual = select.value;
+    select.innerHTML = '<option value="">Selecione...</option>';
+    MOTORISTAS.forEach(nome => {
+        select.innerHTML += `<option value="${nome}">${nome}</option>`;
+    });
+    select.value = atual;
+}
+
+function verificarVeiculoApoio() {
+    const veiculo = document.getElementById('veiculo_apoio').value;
+    const grupo = document.getElementById('grupoMotorista');
+    const motorista = document.getElementById('motorista');
+
+    if (veiculo !== "Nenhum") {
+        grupo.style.display = "block";
+        motorista.setAttribute("required", "required");
+    } else {
+        grupo.style.display = "none";
+        motorista.removeAttribute("required");
+        motorista.value = "";
+    }
 }
 
 function renderizarListaAdmin() {
@@ -380,6 +437,8 @@ function salvarRascunho() {
         site: document.getElementById('site').value,
         local: document.getElementById('local').value,
         skymunck: document.getElementById('skymunck').value,
+        veiculo_apoio: document.getElementById('veiculo_apoio').value,
+        motorista: document.getElementById('motorista').value,
         status: statusVal,
         progresso: statusVal === "Concluído" ? "Atividade finalizada" : (statusVal === "Em Andamento" ? "🏁 Concluída hoje(continua)" : (temEtapa ? progressoVal : '')),
         obs: document.getElementById('comentarios').value,
@@ -408,6 +467,8 @@ function carregarRascunho() {
             document.getElementById('site').value = d.site || '';
             document.getElementById('local').value = d.local || '';
             document.getElementById('skymunck').value = d.skymunck || 'Não';
+            document.getElementById('veiculo_apoio').value = d.veiculo_apoio || 'Nenhum';
+            document.getElementById('motorista').value = d.motorista || '';
 
             document.getElementById('status').value = "Iniciado hoje";
             document.getElementById('progresso_hoje').value = '';
@@ -423,6 +484,8 @@ function carregarRascunho() {
             document.getElementById('site').value = d.site || '';
             document.getElementById('local').value = d.local || '';
             document.getElementById('skymunck').value = d.skymunck || 'Não';
+            document.getElementById('veiculo_apoio').value = d.veiculo_apoio || 'Nenhum';
+            document.getElementById('motorista').value = d.motorista || '';
             document.getElementById('status').value = d.status || "Iniciado hoje";
             document.getElementById('progresso_hoje').value = d.progresso || '';
             document.getElementById('etapa_hoje').value = d.etapa_hoje || '';
@@ -432,6 +495,7 @@ function carregarRascunho() {
         document.getElementById('status').value = "Iniciado hoje";
     }
     verificarStatusGeral();
+    verificarVeiculoApoio();
 }
 
 function limparFormularioTotal() {
@@ -445,6 +509,7 @@ function limparFormularioTotal() {
         atualizarDataHora();
         document.getElementById('status').value = "Iniciado hoje";
         verificarStatusGeral();
+        verificarVeiculoApoio();
     }
 }
 
@@ -481,6 +546,9 @@ async function enviarRelatorio() {
     const numeroChamado = document.getElementById('chamado').value.trim();
     const chamadoCompleto = `${tipoChamado}${numeroChamado}`;
 
+    const veiculoApoio = document.getElementById('veiculo_apoio').value;
+    const temVeiculoApoio = (veiculoApoio !== "Nenhum");
+
     const d = {
         atividade: document.getElementById('atividade').value,
         etapa_hoje: ativoComEtapa ? etapaHojeVal : "N/A",
@@ -491,6 +559,8 @@ async function enviarRelatorio() {
         site: document.getElementById('site').value,
         local: document.getElementById('local').value,
         skymunck: document.getElementById('skymunck').value,
+        veiculo_apoio: veiculoApoio,
+        motorista: temVeiculoApoio ? document.getElementById('motorista').value : "N/A",
         status: statusGeral,
         progresso: progressoFinal,
         obs: document.getElementById('comentarios').value || "Nenhuma observação."
@@ -512,13 +582,12 @@ async function enviarRelatorio() {
 
     const mensagem =
         `📋 *RELATÓRIO DE ATIVIDADE*%0A` +
-        //`=========================%0A` +
         `━━━━━━━━━━━━━━━%0A` +
-         `${d.data} | ${d.hora}%0A%0A` +
-       
+        `${d.data} | ${d.hora}%0A%0A` +
+
         `📋 Nº OC: 2139905%0A` +
         `🎫 Chamado: ${d.chamado}%0A` +
-        
+
         `${sep}%0A` +
 
         `🛠️ *DESCRIÇÃO DA ATIVIDADE*%0A` +
@@ -535,8 +604,6 @@ async function enviarRelatorio() {
         `👷 *EQUIPE TÉCNICA*%0A` +
         `${equipeWhats}%0A` +
 
-        
-
         `${sep}%0A` +
 
         `📊 *STATUS*%0A` +
@@ -546,6 +613,8 @@ async function enviarRelatorio() {
 
         `🚚 *RECURSOS*%0A` +
         `Sky Munck: ${d.skymunck}%0A` +
+        `Veículo de Apoio: ${d.veiculo_apoio}%0A` +
+        (temVeiculoApoio ? `Motorista: ${d.motorista}%0A` : ``) +
 
         `${sep}%0A` +
 
@@ -564,7 +633,7 @@ async function enviarRelatorio() {
         `${sep}%0A` +
 
         `🆘 *FLUXO DE EMERGÊNCIA*%0A` +
-        `${cadeiaAjuda}%0A` 
+        `${cadeiaAjuda}%0A`
         ;
 
     window.open(`https://api.whatsapp.com/send?text=${mensagem}`, '_blank');
@@ -581,6 +650,7 @@ async function enviarRelatorio() {
             atualizarDataHora();
             document.getElementById('status').value = "Iniciado hoje";
             verificarStatusGeral();
+            verificarVeiculoApoio();
         }, 1000);
     } else {
         salvarRascunho();
